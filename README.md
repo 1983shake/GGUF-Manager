@@ -15,11 +15,17 @@
 
 ## 一、部署
 
-三种方式，按推荐程度排序。日常使用选第一种即可。
+仓库提供三个 compose 文件，**都不需要修改**即可切换部署方式：
 
-### 方式一：docker-compose（推荐）
+| 文件 | 角色 | 用法 | 用途 |
+| ---- | ---- | ---- | ---- |
+| `docker-compose.yml` | 基础配置（**默认拉取远端镜像**） | `docker compose up -d` | 日常使用，拉官方已发布镜像启动 |
+| `docker-compose.build.yml` | **补丁文件**（override，改为本地构建） | `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build` | 不改动默认文件的前提下本地构建 |
+| `docker-compose.local.yml` | **独立完整配置**（仅本地部署） | `docker compose -f docker-compose.local.yml up -d --build` | 单独一条命令本地构建，无需合并 |
 
-一条命令启动，配置与模型都通过挂载持久化，升级也最省事。
+### 方式一：拉取远端镜像（默认，推荐）
+
+一条命令启动，配置与模型都通过挂载持久化，升级也最省事。仓库自带的 `docker-compose.yml` 默认拉取 `docker.cnb.cool/1983shake/gguf-manager:latest`。
 
 #### 1. 新建目录
 
@@ -115,59 +121,72 @@ environment:
 
 > ⚠️ **改端口时三处必须一致**：`Dockerfile` 的 `EXPOSE`、`Dockerfile` 的 `CMD --port`、`docker-compose.yml` 的 `ports`。不一致会导致宿主转发到容器内没有服务监听的端口，浏览器直接连不上。
 
-以下三项**在 Web「设置」面板配置**，不要写进 compose（面板值会持久化到 config 卷并优先于环境变量）：
+以下两项**在 Web「设置」面板配置**，不要写进 compose（面板值会持久化到 config 卷并优先于环境变量）：
 
-- HuggingFace 镜像加速
 - 日志级别
 - 日志保留条数
 
 ---
 
-### 方式二：命令行部署
+### 方式二：compose 本地构建（补丁文件，不改动默认配置）
 
-适合不装 compose、或要把启动命令写进脚本的场景。
+适合二次开发、内网无外网镜像仓库、或想跑未发布改动的场景。用同目录下的 `Dockerfile` 在本地构建镜像，不从远端拉取。
+
+**一条命令**（compose 多文件合并，`docker-compose.yml` 保持不动）：
 
 ```bash
-docker run -d --name gguf-manager --restart unless-stopped \
-  -p 8200:8200 \
-  -v ./models:/app/models \
-  -v ./config:/app/config \
-  -v /var/run/docker.sock:/var/run/docker.sock \
-  -e MODEL_DIR=/app/models \
-  -e CONFIG_DIR=/app/config \
-  -e LOG_TZ=Asia/Shanghai \
-  docker.cnb.cool/1983shake/gguf-manager:latest
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
+
+原理：`docker-compose.build.yml` 是 `docker-compose.yml` 的 **override 补丁**，只做两件事——
+
+1. 新增 `build: context: .`（触发本地构建）；
+2. 把 `image:` 从远端仓库名覆盖为本地镜像名。
+
+`ports` / `volumes` / `environment` / `container_name` 等全部沿用 `docker-compose.yml`，补丁文件不重复书写（compose 的列表字段是追加合并，重复写会导致重复挂载）。
+
+**版本号随版本文件构建**：镜像 tag 默认 `gguf-manager:latest`（compose 的 `image:` 是静态标签，无法直接读 Python 变量）。需要版本化 tag 时传 `GGUF_LOCAL_TAG`：
+
+```bash
+GGUF_LOCAL_TAG=$(python -c "import runpy; print(runpy.run_path('app/__init__.py')['__docker_tag__'])") \
+  docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+```
+
+镜像的**真实版本**由 `app/__init__.py` 决定，构建时已写入容器内 `/app/.release`，运行期可查（或看 `/api/version`）。
+
+常用命令（补丁方式下加同样的 `-f` 参数）：
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.build.yml logs -f     # 查看日志
+docker compose -f docker-compose.yml -f docker-compose.build.yml restart     # 重启
+docker compose -f docker-compose.yml -f docker-compose.build.yml down        # 停止并移除容器（数据保留）
+```
+
+> 日常使用仍走默认的 `docker compose up -d`（拉远端镜像），无需带补丁文件。
+
+### 方式三：独立本地部署（docker-compose.local.yml）
+
+`docker-compose.local.yml` 是**独立完整**的 compose 配置（自带 `ports` / `volumes` / `environment` 等全部字段），可单独使用，无需与 `docker-compose.yml` 合并：
+
+```bash
+docker compose -f docker-compose.local.yml up -d --build
+```
+
+适合只想用一条命令完成本地构建部署、不想记两个 `-f` 参数的场景。版本机制与方式二相同：镜像 tag 默认 `gguf-manager:latest`，传 `GGUF_LOCAL_TAG` 可版本化（值取自 `app/__init__.py` 的 `__docker_tag__`）；镜像真实版本看容器内 `/app/.release` 或 `/api/version`。
 
 常用命令：
 
 ```bash
-docker logs -f gguf-manager    # 查看日志
-docker restart gguf-manager    # 重启
-docker stop gguf-manager       # 停止
-docker rm -f gguf-manager      # 移除容器（数据保留）
+docker compose -f docker-compose.local.yml logs -f     # 查看日志
+docker compose -f docker-compose.local.yml restart     # 重启
+docker compose -f docker-compose.local.yml down        # 停止并移除容器（数据保留）
 ```
 
-#### 从源码构建镜像
-
-需要同目录下的 `Dockerfile`、`requirements.txt`、`app/`：
-
-```bash
-docker build -t gguf-manager .
-docker run -d --name gguf-manager --restart unless-stopped \
-  -p 8200:8200 \
-  -v ./models:/app/models \
-  -v ./config:/app/config \
-  -v /var/run/docker.sock:/var/run/docker.sock \
-  -e MODEL_DIR=/app/models \
-  -e CONFIG_DIR=/app/config \
-  -e LOG_TZ=Asia/Shanghai \
-  gguf-manager
-```
+> 方式二（补丁合并）与方式三（独立文件）效果等价，按习惯选一即可。
 
 ---
 
-### 方式三：本地代码部署
+### 方式四：本地代码部署
 
 适合开发调试或二次开发，需要 **Python 3.12**。
 
@@ -198,7 +217,7 @@ uvicorn app.main:app --host 0.0.0.0 --port 8200 --reload
 
 ### 搜索与下载
 
-1. 选择来源（HuggingFace / ModelScope），输入关键词，勾选「仅显示含 GGUF 的模型」
+1. 选择来源（HuggingFace / HF-Mirror / ModelScope），输入关键词，勾选「仅显示含 GGUF 的模型」
 2. 点「查看」展开 GGUF 文件列表，选择量化版本后点「下载」；也可勾选多个文件（每行复选框 / 顶部「全选」），点底部「下载所选」批量下载
 3. 右下角任务面板显示进度、速度、剩余时间，可随时取消
 
@@ -226,13 +245,13 @@ uvicorn app.main:app --host 0.0.0.0 --port 8200 --reload
 
 | 分组         | 说明                                                   |
 | ------------ | ------------------------------------------------------ |
-| 数据源与日志 | HuggingFace 镜像、日志级别、日志保留条数、模型扫描路径 |
+| 数据源与日志 | 日志级别、日志保留条数、模型扫描路径 |
 | 任务面板     | 面板与通知的展示时长（默认 3 秒）                      |
 | 网络         | 连接 / 读取超时、重试次数、搜索总时限                  |
 | llama.cpp    | 服务地址、服务端类型、下载完成后自动重载               |
-| 更新检测     | 定期检测开关与间隔、检测源（按记录来源 / HuggingFace / ModelScope） |
+| 更新检测     | 定期检测开关与间隔、检测源（按记录来源 / HuggingFace / HF-Mirror / ModelScope） |
 
-「检测源」默认按每个模型记录里的下载来源查询；强制某个源时优先查它，该源上没有此文件会自动回退到记录来源，不会误报「远端已无此文件」。检测到更新后重新下载也走同一套解析。适合国内访问 HuggingFace 不稳定时统一走 ModelScope 的场景。
+「检测源」默认按每个模型记录里的下载来源查询；强制某个源时优先查它，该源上没有此文件会自动回退到记录来源，不会误报「远端已无此文件」。检测到更新后重新下载也走同一套解析。适合国内访问 HuggingFace 不稳定时统一走 HF-Mirror 或 ModelScope 的场景。
 
 设置保存后立即生效，无需重启容器。
 
@@ -396,7 +415,7 @@ docker logs --tail 30 llama-cpp-server
 ## 四、注意事项
 
 1. **配置必须挂载**：`./config` 不挂卷时容器重建会丢失全部设置。启动日志会检测并提示是否挂载成功。
-2. **国内网络务必配置镜像**：容器内通常无法直连 `huggingface.co`，请在「设置 / 数据源与日志 / HuggingFace 镜像」填 `https://hf-mirror.com`。
+2. **国内网络建议走 HF-Mirror 源**：容器内通常无法直连 `huggingface.co`，请在搜索页「来源」下拉选择 **HF-Mirror**（`https://hf-mirror.com`），它已是独立下载源，无需再配置镜像代理。
 3. **更新检测只对通过本工具下载的模型生效**：手动拷入 `models/` 的文件没有来源记录，状态显示「未知来源」，无法检测更新。
 4. **取消下载会保留 `.part` 文件**：这是为断点续传设计的，重新下载同一文件会自动从断点继续；不再需要时用「清理缓存」删除。
 5. **任务列表存于内存**：容器重启后列表清空，但磁盘上的 `.part` 仍在，重新下载会自动续传。
@@ -421,8 +440,7 @@ docker logs --tail 30 llama-cpp-server
 ## 六、致谢
 
 - [llama.cpp](https://github.com/ggml-org/llama.cpp) —— GGUF 格式与推理服务
-- [HuggingFace Hub](https://huggingface.co) 与 [ModelScope](https://modelscope.cn) —— 模型来源
-- [hf-mirror.com](https://hf-mirror.com) —— 国内镜像加速
+- [HuggingFace Hub](https://huggingface.co)、[hf-mirror.com](https://hf-mirror.com) 与 [ModelScope](https://modelscope.cn) —— 模型来源
 - [llama-swap](https://github.com/mostlygeek/llama-swap) —— 多模型热切换代理
 - [FastAPI](https://fastapi.tiangolo.com) —— Web 框架
 - 所有提交 issue 与建议的用户
@@ -446,14 +464,16 @@ GGUF-Manager/
 │   │   └── system.py         配置 / 日志 / llama.cpp / SSE
 │   ├── sources/
 │   │   ├── __init__.py       源后端协议 + 后端注册
-│   │   ├── huggingface.py    HuggingFace 后端
+│   │   ├── huggingface.py    HuggingFace 官方源 + HF-Mirror 镜像源后端
 │   │   ├── modelscope.py     ModelScope 后端
 │   │   ├── downloader.py     下载任务管理器（线程池 + 断点续传）
 │   │   ├── local.py          本地：扫描 / 注册表 / 更新检测 / 定时调度
 │   │   └── llamacpp.py       llama.cpp 集成（热切换 / 重载）
 │   └── static/               前端（index.html + app.js + style.css）
 ├── Dockerfile                镜像构建
-├── docker-compose.yml        部署编排
+├── docker-compose.yml        部署编排（默认拉取远端镜像）
+├── docker-compose.build.yml  部署补丁（override，改为本地构建）
+├── docker-compose.local.yml  部署编排（独立完整，仅本地部署）
 ├── requirements.txt          Python 依赖
 ├── .dockerignore             Docker 构建上下文排除
 ├── .gitignore                Git / Python 忽略

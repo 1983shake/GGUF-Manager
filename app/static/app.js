@@ -7,6 +7,7 @@ const API = '';
 let APP_CONFIG = {
     toast_duration: 3.0,   // 弹窗展示时长（秒），默认 3 秒
     version: '-',
+    version_display: '-',  // 带测试序号的显示串（测试版 Vx.x.x-Tx）
 };
 
 async function loadConfig() {
@@ -20,6 +21,9 @@ async function loadConfig() {
             APP_CONFIG.values = data.values;
         }
         if (data && data.version) APP_CONFIG.version = data.version;
+        // 带测试序号的显示串优先（测试版会显示 Vx.x.x-Tx）；旧后端没有该字段时回退 version
+        if (data && data.version_display) APP_CONFIG.version_display = data.version_display;
+        else if (data && data.version) APP_CONFIG.version_display = data.version;
         renderFooter();
         renderLogLevelBadge();
         renderScanPathBadge();
@@ -168,7 +172,8 @@ function renderFooter() {
     const yearEl = document.getElementById('footer-year');
     const verEl = document.getElementById('footer-version');
     if (yearEl) yearEl.textContent = String(new Date().getFullYear());
-    if (verEl) verEl.textContent = `v${APP_CONFIG.version || '-'}`;
+    // 显示带测试序号的版本串（测试版形如 <版本号>-T<序号>，正式版为纯版本号）
+    if (verEl) verEl.textContent = `v${APP_CONFIG.version_display || APP_CONFIG.version || '-'}`;
 }
 
 // ============================================================
@@ -247,7 +252,7 @@ function renderSearchResults(results, container) {
                     ${sizeBadgeHtml(r)}
                     <span class="stat">⬇ ${(r.downloads || 0).toLocaleString()}</span>
                     <span class="stat">❤ ${r.likes || 0}</span>
-                    <span class="stat">${escapeHtml(r.source)}</span>
+                    <span class="stat">${escapeHtml(sourceLabel(r.source))}</span>
                     ${r.has_gguf ? '<span class="gguf-tag">GGUF</span>' : ''}
                 </span>
             </div>
@@ -1318,7 +1323,7 @@ function renderLocalModels(models, container, scanDir) {
                     <td>${validityBadgeHtml(m)}</td>
                     <td class="source-cell">
                         ${m.has_update_info
-                            ? `<span class="src-badge">${escapeHtml(m.source || '')}</span>
+                            ? `<span class="src-badge">${escapeHtml(sourceLabel(m.source))}</span>
                                <span class="src-id" title="${escapeHtml(m.model_id || '')}">${escapeHtml(m.model_id || '')}</span>`
                             : '<span class="src-none">未知来源</span>'}
                     </td>
@@ -1768,8 +1773,21 @@ document.getElementById('update-all-btn').addEventListener('click', async () => 
 const UPDATE_SOURCE_LABELS = {
     record: '按记录来源',
     huggingface: 'HuggingFace',
+    'hf-mirror': 'HF-Mirror',
     modelscope: 'ModelScope',
 };
+
+// 来源取值 → 展示文案（搜索卡片 / 本地列表的来源徽标）。
+// ⚠️ 只用于**显示**；data-source 等传给后端的属性必须保持原始值（huggingface / hf-mirror / modelscope）。
+const SOURCE_LABELS = {
+    huggingface: 'HuggingFace',
+    'hf-mirror': 'HF-Mirror',
+    modelscope: 'ModelScope',
+};
+
+function sourceLabel(source) {
+    return SOURCE_LABELS[source] || source || '';
+}
 
 async function renderScheduleBadge(sched) {
     const el = document.getElementById('schedule-badge');
@@ -1801,7 +1819,6 @@ async function renderScheduleBadge(sched) {
 // ============================================================
 const SETTING_FIELDS = {
     // 数据源与日志（Web 面板直接调，不再依赖 docker-compose.yml）
-    'set-hf-endpoint': 'hf_endpoint',
     'set-log-buffer': 'log_buffer_size',
     'set-autohide': 'task_panel_autohide',
     'set-scan-path': 'scan_path',

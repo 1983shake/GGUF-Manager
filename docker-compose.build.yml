@@ -1,0 +1,32 @@
+# ============================================================
+# GGUF-Manager docker-compose.build.yml —— compose 本地部署补丁（override）
+# ============================================================
+# ⭐ 本文件是 docker-compose.yml 的**补丁文件**，不单独使用。
+#    通过 compose 的多文件合并机制，在不修改 docker-compose.yml 的前提下，
+#    把「默认拉取远端镜像」切换为「本地构建部署」。
+#
+# 用法（一条命令，本地构建 + 启动）：
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+#
+# 合并规则（compose override）：
+#   · build:   本文件新增，触发本地构建；
+#   · image:   本文件覆盖，改为本地镜像名（默认 gguf-manager:latest）；
+#   · ports / volumes / environment / container_name / restart 等：
+#     本文件不重复书写，全部沿用 docker-compose.yml，避免列表字段被追加重复。
+#
+# ⭐ 版本机制：版本信息唯一来源是 app/__init__.py，构建不接收外部版本参数。
+#    镜像 tag 默认 :latest（compose 的 image: 是静态标签，无法直接读 Python 变量）；
+#    镜像的真实版本由 app/__init__.py 决定，构建时已写入容器内 /app/.release，
+#    运行期可查（或看 /api/version）。
+#    如需版本化镜像 tag，传入 GGUF_LOCAL_TAG 环境变量即可，例如：
+#      GGUF_LOCAL_TAG=$(python -c "import runpy; print(runpy.run_path('app/__init__.py')['__docker_tag__'])") \
+#        docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+
+services:
+  gguf-manager:
+    # 补丁：新增本地构建（用同目录下的 Dockerfile）
+    build:
+      context: .
+    # 补丁：覆盖默认的远端镜像名，改为本地镜像
+    # 默认 gguf-manager:latest；传 GGUF_LOCAL_TAG 可版本化（值来自 app/__init__.py）
+    image: gguf-manager:${GGUF_LOCAL_TAG:-latest}

@@ -1,20 +1,19 @@
 # ============================================================
-# GGUF-Manager docker-compose.yml
+# GGUF-Manager docker-compose.yml —— 默认拉取远端镜像部署
 # ============================================================
-# 首次启动后 ./config/settings.json 会自动生成，也可直接编辑该文件。
+# ⭐ 本文件默认从 CNB 镜像仓库拉取已发布镜像，不在本地构建。
+#    首次启动后 ./config/settings.json 会自动生成，也可直接编辑该文件。
+#
+# 需要本地构建部署时，请改用：
+#   · docker-compose.local.yml —— compose 方式本地构建（docker compose -f docker-compose.local.yml up -d）
+#   · build.yml               —— 纯 docker 命令方式本地构建（bash build.yml）
+#
+# 版本信息只存在于 app/__init__.py，镜像 tag 用固定 :latest，不从 .env 插值。
 
 services:
   gguf-manager:
-    # 本地构建（用同目录下的 Dockerfile）
-    # ⭐ 镜像 tag 与构建参数统一取 .env 的 GGUF_DOCKER_TAG，
-    #    而 .env 由 scripts/verify_release.py 从 app/__init__.py 派生，不另设版本来源。
-    build:
-      context: .
-      args:
-        APP_VERSION: ${GGUF_DOCKER_TAG}
-    image: gguf-manager:${GGUF_DOCKER_TAG}
-    # 使用远端镜像时注释掉 build，并把 image 换成：
-    # image: docker.cnb.cool/1983shake/gguf-manager:${GGUF_DOCKER_TAG}
+    # 默认拉取远端已发布镜像（不本地构建）
+    image: docker.cnb.cool/1983shake/gguf-manager:latest
     container_name: gguf-manager
     restart: unless-stopped
 

@@ -533,7 +533,7 @@ def _check_source_candidates(record: dict) -> List[str]:
     按设置里的「检测源」给出候选源顺序（去重、保序）。
 
     · record（默认）：只用模型记录里的下载来源；
-    · huggingface / modelscope：强制源排最前，记录来源兜底——
+    · huggingface / hf-mirror / modelscope：强制源排最前，记录来源兜底——
       大量模型只在一个源上有，不回退会把“这个源没有”误判成
       “远端已无此文件”。
     """
@@ -541,7 +541,7 @@ def _check_source_candidates(record: dict) -> List[str]:
     preferred = str(settings.update_check_source or "record").strip().lower()
 
     candidates: List[str] = []
-    if preferred in ("huggingface", "modelscope"):
+    if preferred in ("huggingface", "hf-mirror", "modelscope"):
         candidates.append(preferred)
     if recorded and recorded not in candidates:
         candidates.append(recorded)
@@ -683,7 +683,7 @@ def check_one(rel_path: str, local_size: Optional[int] = None) -> Dict:
     # mtime 加 5 分钟容差，避免 CDN/镜像时间戳精度不一致导致误报；size 与 etag 是硬指标。
     #
     # ⚠️ etag/mtime 只在基线与当前值同一命名空间时才可比：
-    # 基线若是 HTTP 响应头的 ETag/Last-Modified（remote_ns != "api"，含 1.4.2-T002
+    # 基线若是 HTTP 响应头的 ETag/Last-Modified（remote_ns != "api"，含 1.4.2
     # 之前的旧数据），与 API 元数据的 blob_id/lastModified 命名空间不同，永远对不上，
     # 拿来比较会造成“刚下载完就报有更新”的恒定误报。此时降级为只比 size
     # （字节数与命名空间无关）；旧记录在下次下载更新后自动升级为 api 基线。

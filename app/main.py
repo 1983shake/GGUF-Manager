@@ -17,7 +17,13 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from app import __docker_tag__, __release_status__, __test_sequence__, __version__
+from app import (
+    __docker_tag__,
+    __release_status__,
+    __test_sequence__,
+    __version__,
+    version_display,
+)
 from app.config import REGISTRY_FILENAME, settings
 from app.events import emit_scheduler_tick
 from app.logger import get_logger, get_timezone_name, set_timezone, setup_logging
@@ -51,7 +57,6 @@ def _startup() -> None:
     logger.info("=" * 62)
     logger.info(f"GGUF Model Manager v{__version__} is starting")
     logger.info(f"  MODEL_DIR        = {settings.MODEL_DIR}")
-    logger.info(f"  HF_ENDPOINT      = {settings.hf_endpoint or '(default)'}")
     logger.info(f"  HF_TOKEN         = {'set' if settings.hf_token else '(not set)'}")
     logger.info(f"  SEARCH_LIMIT     = {settings.search_limit}")
     logger.info(f"  LOG_LEVEL        = {settings.log_level}")
@@ -116,11 +121,7 @@ async def version():
         "release_status": __release_status__,
         "test_sequence": __test_sequence__,
         "docker_tag": __docker_tag__,
-        "display": (
-            f"{__version__} 测试版 #{__test_sequence__}"
-            if __release_status__ == "test"
-            else f"{__version__} 正式版"
-        ),
+        "display": version_display(),
         "name": "GGUF-Manager",
         "repo": "https://github.com/1983shake/GGUF-Manager",
     }

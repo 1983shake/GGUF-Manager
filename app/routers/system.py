@@ -25,7 +25,7 @@ import httpx
 from fastapi import APIRouter, Header, Query
 from pydantic import BaseModel
 
-from app import __version__
+from app import __version__, version_display
 from app.config import EDITABLE_KEYS, _LOG_LEVELS, settings
 from app.events import bus, emit_config_changed, event_to_sse
 from app.logger import (
@@ -38,7 +38,7 @@ from app.logger import (
     set_level,
     set_timezone,
 )
-from app.sources import huggingface, llamacpp
+from app.sources import llamacpp
 from app.sources.local import scheduler
 
 logger = get_logger(__name__)
@@ -53,17 +53,16 @@ def _apply_runtime_settings() -> Dict[str, Any]:
        值被改过又改回、或 reset 之后，只 apply 变化项会让运行时与配置文件不一致。
     """
     applied_tz = set_timezone(settings.get("timezone", "") or os.getenv("LOG_TZ", "Asia/Shanghai"))
-    applied_ep = huggingface.apply_endpoint(settings.hf_endpoint or "")
     applied_lv = set_level(settings.log_level)
     applied_n = set_buffer_size(settings.log_buffer_size)
     llamacpp.reset_flavor_cache()  # 地址/类型可能刚变，探测结果作废
 
     logger.info(
         f"[/api/config] reloaded: timezone={applied_tz}, "
-        f"hf_endpoint={applied_ep or '(官方源)'}, log_level={applied_lv}, "
+        f"log_level={applied_lv}, "
         f"log_buffer_size={applied_n}"
     )
-    return {"timezone": applied_tz, "hf_endpoint": applied_ep}
+    return {"timezone": applied_tz}
 
 
 # ============================================================
@@ -77,6 +76,8 @@ class ConfigPatch(BaseModel):
 async def get_config():
     return {
         "version": __version__,
+        # 带测试序号的显示串（测试版 Vx.x.x-Tx），供页脚直接展示
+        "version_display": version_display(),
         "values": settings.as_dict(),
         "editable": sorted(EDITABLE_KEYS),
         "model_dir": str(settings.MODEL_DIR),
@@ -84,7 +85,6 @@ async def get_config():
         "timezone": get_timezone_name(),
         "log_levels": list(_LOG_LEVELS),
         "log_buffer_stats": get_buffer_stats(),
-        "hf_endpoint": settings.hf_endpoint or "https://huggingface.co",
         "update_scheduler": scheduler.status(),
     }
 

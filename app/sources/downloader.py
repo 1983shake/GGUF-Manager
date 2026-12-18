@@ -32,6 +32,7 @@ import httpx
 from app.config import settings
 from app.events import emit_task_updated
 from app.logger import get_logger
+from app.sources.huggingface import HF_MIRROR_ENDPOINT, HF_OFFICIAL_ENDPOINT
 from app.utils import human_size
 
 logger = get_logger(__name__)
@@ -180,12 +181,9 @@ class DownloadTask:
 
     # ---------- URL 与请求头 ----------
     def build_url(self) -> str:
-        if self.source == "huggingface":
-            endpoint = (
-                settings.hf_endpoint
-                or os.getenv("HF_ENDPOINT", "")
-                or "https://huggingface.co"
-            ).rstrip("/")
+        if self.source in ("huggingface", "hf-mirror"):
+            # 端点常量与源后端同源（app/sources/huggingface.py），改镜像地址只改一处
+            endpoint = HF_MIRROR_ENDPOINT if self.source == "hf-mirror" else HF_OFFICIAL_ENDPOINT
             repo = "/".join(quote(p, safe="") for p in self.model_id.split("/"))
             fname = "/".join(quote(p, safe="") for p in self.filename.split("/"))
             return f"{endpoint}/{repo}/resolve/main/{fname}"
@@ -197,7 +195,8 @@ class DownloadTask:
 
     def build_headers(self) -> Dict[str, str]:
         headers = {"User-Agent": UA, "Accept": "*/*"}
-        if self.source == "huggingface" and self.token:
+        # hf-mirror 与官方源共用 HF_TOKEN（gated 模型需要）
+        if self.source in ("huggingface", "hf-mirror") and self.token:
             headers["Authorization"] = f"Bearer {self.token}"
         return headers
 

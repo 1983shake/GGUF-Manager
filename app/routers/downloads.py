@@ -74,7 +74,7 @@ def _fill_size(item: dict) -> None:
 @router.get("/api/search")
 def search(
     q: str = Query("", description="模糊搜索关键词"),
-    source: str = Query("huggingface", description="来源: huggingface | modelscope"),
+    source: str = Query("huggingface", description="来源: huggingface | hf-mirror | modelscope"),
     gguf_only: bool = Query(True, description="是否过滤无 GGUF 的模型"),
     limit: int = Query(50, ge=1, le=200),
 ):
@@ -104,7 +104,7 @@ def search(
 @router.get("/api/search/size")
 def model_size(
     model_id: str = Query(..., description="模型 ID，如 Qwen/Qwen2.5-7B-Instruct-GGUF"),
-    source: str = Query("huggingface", description="来源: huggingface | modelscope"),
+    source: str = Query("huggingface", description="来源: huggingface | hf-mirror | modelscope"),
 ):
     """
     查询单个模型的 GGUF 文件总大小。
@@ -200,7 +200,7 @@ def batch_model_sizes(
 @router.get("/api/download/files")
 def list_gguf_files(
     model_id: str = Query(..., description="模型 ID"),
-    source: str = Query("huggingface", description="来源: huggingface | modelscope"),
+    source: str = Query("huggingface", description="来源: huggingface | hf-mirror | modelscope"),
 ):
     logger.info(f"[/api/download/files] model_id={model_id!r}, source={source!r}")
     backend = get_backend(source)
@@ -271,7 +271,7 @@ def start_download(req: DownloadRequest):
             filename=req.filename,
             source=req.source,
             target_dir=target_dir,
-            token=settings.hf_token if req.source == "huggingface" else "",
+            token=settings.hf_token if req.source in ("huggingface", "hf-mirror") else "",
         )
     except Exception as e:
         logger.exception(f"[/api/download] start failed: {e}")
@@ -331,7 +331,7 @@ def start_batch_download(req: BatchDownloadRequest):
                 filename=filename,
                 source=req.source,
                 target_dir=target_dir,
-                token=settings.hf_token if req.source == "huggingface" else "",
+                token=settings.hf_token if req.source in ("huggingface", "hf-mirror") else "",
             )
             tasks.append({"filename": filename, "task_id": task.id, "task": task.to_dict()})
         except Exception as e:

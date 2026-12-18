@@ -54,10 +54,6 @@ class SourceBackend:
         """
         raise NotImplementedError
 
-    # 可选：运行时切换端点（如 HF 镜像）
-    def apply_endpoint(self, endpoint: str) -> str:
-        return endpoint
-
 
 class TTLCache:
     """
@@ -132,10 +128,12 @@ def normalize_model_card(
 
 # ---- 具体后端实例（必须在协议定义之后导入）----
 from app.sources.huggingface import backend as huggingface  # noqa: E402
+from app.sources.huggingface import mirror_backend as hf_mirror  # noqa: E402
 from app.sources.modelscope import backend as modelscope  # noqa: E402
 
 BACKENDS = {
     "huggingface": huggingface,
+    "hf-mirror": hf_mirror,
     "modelscope": modelscope,
 }
 
@@ -152,6 +150,7 @@ __all__ = [
     "TTLCache",
     "normalize_model_card",
     "huggingface",
+    "hf_mirror",
     "modelscope",
     "BACKENDS",
     "SUPPORTED_SOURCES",

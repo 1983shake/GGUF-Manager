@@ -400,7 +400,7 @@ def update_models(req: PathsRequest):
                 filename=rec.get("filename", ""),
                 source=source,
                 target_dir=str(settings.MODEL_DIR),
-                token=settings.hf_token if source == "huggingface" else "",
+                token=settings.hf_token if source in ("huggingface", "hf-mirror") else "",
             )
             started.append({"rel_path": rel, "task_id": task.id, "status": task.status})
         except Exception as e:

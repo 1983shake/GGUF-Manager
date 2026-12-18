@@ -7,6 +7,55 @@
 
 ---
 
+## [1.5.0] - 2026-12-18
+
+> 正式版 V1.5.0：新增 HF-Mirror 独立下载源，版本信息收敛到唯一来源，部署入口重构为三个 compose 文件。
+
+### 新增
+
+- **HF-Mirror 独立下载源**：`https://hf-mirror.com` 与 ModelScope 并列成为独立源，
+  取消原「HuggingFace 镜像」代理设置（移除 `hf_endpoint` 配置项、Web 设置面板的
+  「HuggingFace 镜像」输入框、后端 `apply_endpoint()` 运行时切端点逻辑）。
+  来源下拉变为三项：HuggingFace（官方）/ HF-Mirror / ModelScope。HF-Mirror 源通过
+  `HfApi(endpoint=...)` 直接指向镜像，搜索、文件列表、体积查询、下载全部走镜像，
+  两个源各自持有独立的 `HfApi` 实例与文件列表缓存，互不污染。
+- **更新检测源新增 `hf-mirror` 选项**（与 HuggingFace / ModelScope 并列），强制走镜像
+  检测更新；该源上没有该文件时自动回退到记录来源。
+- **HF_TOKEN 对 HF-Mirror 生效**：gated 模型经镜像下载时同样携带 Token。
+
+### 变更
+
+- **版本信息收敛到唯一来源 `app/__init__.py`**：移除 `.env` / `.env.example` 版本派生文件、
+  `Dockerfile` 的 `ARG APP_VERSION` 外部版本参数与构建期比对、`docker-compose.yml` 的
+  `${GGUF_DOCKER_TAG}` 插值。构建不再接收任何外部版本参数，从根上杜绝
+  「传入版本 ≠ 源码版本」的构建失败。新增 `version_display()` 统一派生版本显示串。
+- **部署入口重构为三个 compose 文件**：
+  · `docker-compose.yml` 改为**默认拉取远端镜像** `docker.cnb.cool/1983shake/gguf-manager:latest`，不含 `build`；
+  · 新增 `docker-compose.build.yml` 作为 **override 补丁文件**（只覆盖 `build` 与 `image`），
+    通过 `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`
+    一条命令在不修改默认文件的前提下实现本地构建部署；
+  · 新增 `docker-compose.local.yml` 为**独立完整配置**（自带 ports/volumes/environment），
+    可单独 `docker compose -f docker-compose.local.yml up -d --build` 使用。
+- **本地部署镜像 tag 随版本文件**：补丁与独立文件的 `image:` 均用 `${GGUF_LOCAL_TAG:-latest}`，
+  传 `GGUF_LOCAL_TAG`（值取自 `app/__init__.py` 的 `__docker_tag__`）即得版本化镜像 tag；
+  镜像真实版本由 `app/__init__.py` 决定，构建时写入容器内 `/app/.release`，运行期可查。
+- **Web 页脚版本号显示测试序号**：`/api/version` 的 `display` 与 `/api/config` 新增的
+  `version_display` 字段统一由 `version_display()` 派生（测试版 `Vx.x.x-Tx`，正式版纯版本号）；
+  前端页脚优先显示该字段，旧后端无此字段时自动回退到 `version`。
+- **代码优化**：`huggingface.py` 的 `_collect()` / `_call_with_retry()` 增加 `log_tag` 参数
+  （镜像源日志显示 `[HF-Mirror]`）；`downloader.py` 的 `build_url()` 复用
+  `HF_OFFICIAL_ENDPOINT` / `HF_MIRROR_ENDPOINT` 常量（端点地址单一来源）；
+  `import os` 移到文件顶部；前端新增 `SOURCE_LABELS` / `sourceLabel()`，
+  搜索卡片与本地列表的来源徽标显示友好名称（`data-source` 保持原始值，API 契约不变）。
+
+### 移除
+
+- **`scripts/verify_release.py`**：纯手动校验工具，CI / Dockerfile / compose / README 均不引用；
+  其校验价值已被架构设计取代（版本只在 `app/__init__.py`、构建期派生、compose 固定 `:latest`，
+  不存在第二个能写错版本的位置）。
+
+---
+
 ## [1.4.6] - 2026-11-10
 
 > 合并 1.4.5 之后的 4 次测试迭代并正式发布；

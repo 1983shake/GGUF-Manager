@@ -1,0 +1,58 @@
+# ============================================================
+# GGUF-Manager docker-compose.local.yml —— 仅本地构建部署（独立完整配置）
+# ============================================================
+# ⭐ 本文件是**独立完整**的 compose 配置，可单独使用，无需与 docker-compose.yml 合并。
+#    用同目录下的 Dockerfile 在本地构建镜像，不从远端拉取。
+#    适合二次开发、内网无外网镜像仓库、或想跑未发布改动的场景。
+#
+# 用法（一条命令，本地构建 + 启动）：
+#   docker compose -f docker-compose.local.yml up -d --build
+#
+# 与另外两个文件的关系：
+#   · docker-compose.yml        —— 默认拉取远端镜像（日常使用）
+#   · docker-compose.build.yml  —— override 补丁，与 docker-compose.yml 合并后本地构建
+#   · docker-compose.local.yml  —— 本文件，独立完整配置，仅本地部署
+#   三者可按需选用；日常 `docker compose up -d` 仍走默认拉取远端。
+#
+# ⭐ 版本机制：版本信息唯一来源是 app/__init__.py，构建不接收外部版本参数。
+#    镜像 tag 默认 gguf-manager:latest（compose 的 image: 是静态标签，无法直接读
+#    Python 变量）；镜像的真实版本由 app/__init__.py 决定，构建时已写入容器内
+#    /app/.release，运行期可查（或看 /api/version）。
+#    如需版本化镜像 tag，传入 GGUF_LOCAL_TAG 环境变量即可，例如：
+#      GGUF_LOCAL_TAG=$(python -c "import runpy; print(runpy.run_path('app/__init__.py')['__docker_tag__'])") \
+#        docker compose -f docker-compose.local.yml up -d --build
+
+services:
+  gguf-manager:
+    # 本地构建（用同目录下的 Dockerfile）
+    build:
+      context: .
+    # 本地镜像名；默认 :latest，传 GGUF_LOCAL_TAG 可版本化（值来自 app/__init__.py）
+    image: gguf-manager:${GGUF_LOCAL_TAG:-latest}
+    container_name: gguf-manager
+    restart: unless-stopped
+
+    ports:
+      - "8200:8200"
+
+    volumes:
+      # 模型文件（大文件，建议放空间充足的盘）
+      - ./models:/app/models
+
+      # ⭐ 配置持久化卷：Web 设置面板的所有改动都存这里
+      - ./config:/app/config
+      # Docker socket for fallback reload (docker restart)
+      - /var/run/docker.sock:/var/run/docker.sock
+
+    environment:
+      # 容器内模型目录（改挂载路径时同步调整）
+      - MODEL_DIR=/app/models
+
+      # 配置目录：指向上面挂载的卷
+      - CONFIG_DIR=/app/config
+
+      # 日志时区。容器默认 UTC，这里设成北京时间
+      - LOG_TZ=Asia/Shanghai
+
+      # 需要下载 gated 模型时填 Token
+      # - HF_TOKEN=your_token_here

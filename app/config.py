@@ -27,7 +27,6 @@ logger = get_logger(__name__)
 # 新增面板字段时，记得同步维护这里与默认值字典。
 # ============================================================
 EDITABLE_KEYS = {
-    "hf_endpoint",
     "hf_connect_timeout",
     "hf_read_timeout",
     "hf_max_retries",
@@ -56,10 +55,9 @@ EDITABLE_KEYS = {
 _LOG_LEVELS = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
 
 # 更新检测允许选择的源：record = 按模型记录的下载来源（默认）
-UPDATE_CHECK_SOURCES = {"record", "huggingface", "modelscope"}
+UPDATE_CHECK_SOURCES = {"record", "huggingface", "hf-mirror", "modelscope"}
 
 DEFAULTS = {
-    "hf_endpoint": "",
     "hf_connect_timeout": 15,
     "hf_read_timeout": 60,
     "hf_max_retries": 3,

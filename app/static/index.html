@@ -34,6 +34,7 @@
             <div class="search-bar">
                 <select id="source-select">
                     <option value="huggingface">HuggingFace</option>
+                    <option value="hf-mirror">HF-Mirror</option>
                     <option value="modelscope">ModelScope</option>
                 </select>
                 <input type="text" id="search-input" placeholder="输入模型名称模糊搜索...">
@@ -229,20 +230,6 @@
                     <legend>数据源与日志</legend>
 
                     <label class="setting-row">
-                        <span class="setting-label">HuggingFace 镜像</span>
-                        <input type="text" id="set-hf-endpoint"
-                               placeholder="https://hf-mirror.com（留空使用官方源）"
-                               list="hf-endpoint-presets">
-                        <datalist id="hf-endpoint-presets">
-                            <option value="https://hf-mirror.com"></option>
-                            <option value="https://huggingface.co"></option>
-                        </datalist>
-                        <span class="setting-hint">
-                            国内访问建议填 https://hf-mirror.com；留空则使用官方源。修改后立即生效
-                        </span>
-                    </label>
-
-                    <label class="setting-row">
                         <span class="setting-label">日志级别</span>
                         <select id="set-log-level">
                             <option value="DEBUG">DEBUG（含第三方库调试信息）</option>
@@ -315,7 +302,7 @@
                     <label class="setting-row">
                         <span class="setting-label">读取超时（秒）</span>
                         <input type="number" id="set-hf-read" min="5" max="600" step="5">
-                        <span class="setting-hint">访问 hf-mirror 等镜像较慢，建议不小于 60 秒</span>
+                        <span class="setting-hint">访问 HF-Mirror 等国内源较慢，建议不小于 60 秒</span>
                     </label>
                     <label class="setting-row">
                         <span class="setting-label">失败重试次数</span>
@@ -404,12 +391,13 @@
                         <span class="setting-label">检测源</span>
                         <select id="set-update-source">
                             <option value="record">按模型记录的下载来源（推荐）</option>
-                            <option value="huggingface">HuggingFace（含镜像）</option>
+                            <option value="huggingface">HuggingFace</option>
+                            <option value="hf-mirror">HF-Mirror</option>
                             <option value="modelscope">ModelScope</option>
                         </select>
                         <span class="setting-hint">
                             默认回到每个模型的下载来源查询。国内访问 HuggingFace
-                            不稳定时可强制走 ModelScope；强制源上没有该文件时，
+                            不稳定时可强制走 HF-Mirror 或 ModelScope；强制源上没有该文件时，
                             会自动回退到记录来源，不会误判为“远端已无此文件”
                         </span>
                     </label>
@@ -454,6 +442,6 @@
         </div>
     </div>
 
-    <script src="/static/app.js?v=35"></script>
+    <script src="/static/app.js?v=37"></script>
 </body>
 </html>
