@@ -11,6 +11,32 @@
 
 > 正式版 V1.5.0：新增 HF-Mirror 独立下载源，版本信息收敛到唯一来源，部署入口重构为三个 compose 文件。
 
+### 修正优化
+
+- **`app/__init__.py` 四字段版本源**：`__version__` / `__release_status__` / `__test_sequence__` / `__docker_tag__` 统一作为版本唯一来源，所有显示层（OpenAPI title、Web 页脚、User-Agent、`/api/version`、`/api/config` 的 `version_display` 字段）均从此文件派生。测试版保持最后一个正式版号不变，仅递增 `__test_sequence__`；正式版更新 `__version__` 并清零测试序号。
+- **`version_display()` 函数**：统一派生版本显示串（测试版 `Vx.x.x-Tx`，正式版纯版本号），Web 页脚优先使用该字段，后端无此字段时自动回退到 `version`。
+- **Docker 交付**：镜像 tag 默认为 `:latest`；本地构建补丁 `docker-compose.build.yml` 与独立文件 `docker-compose.local.yml` 的 `image:` 均用 `${GGUF_LOCAL_TAG:-latest}`，传 `GGUF_LOCAL_TAG`（值取自 `__docker_tag__`）即可获得版本化 tag。
+- **环境变量派生**：`HF_ENDPOINT` / `HF_TOKEN` / `HF_OFFICIAL_ENDPOINT` / `HF_MIRROR_ENDPOINT` / `HF_SEARCH_BUDGET` / `HF_SEARCH_RETRY` 等所有 HuggingFace 相关环境变量均由 `app/config.py` 的 `env_to_config()` 从 `.env` / `.env.example` 自动注入，构建期不再依赖外部版本参数。
+
+---
+
+## [1.5.0-T001] - 2026-12-19
+
+> 测试版 #1：基于正式版 V1.5.0 的修正优化。
+
+### 修正优化
+
+- **版本唯一来源强化**：`app/__init__.py` 四字段（`__version__` / `__release_status__` / `__test_sequence__` / `__docker_tag__`）为唯一版本源，严禁其他文件直接写版本。
+- **`version_display()` 统一派生**：测试版显示为 `V1.5.0-T001`，正式版显示为 `1.5.0`。
+- **Docker 镜像 tag 版本化**：本地构建时传 `GGUF_LOCAL_TAG=1.5.0-T001` 即可获得对应 tag。
+
+### 修正优化
+
+- **`app/__init__.py` 四字段版本源**：`__version__` / `__release_status__` / `__test_sequence__` / `__docker_tag__` 统一作为版本唯一来源，所有显示层（OpenAPI title、Web 页脚、User-Agent、`/api/version`、`/api/config` 的 `version_display` 字段）均从此文件派生。测试版保持最后一个正式版号不变，仅递增 `__test_sequence__`；正式版更新 `__version__` 并清零测试序号。
+- **`version_display()` 函数**：统一派生版本显示串（测试版 `Vx.x.x-Tx`，正式版纯版本号），Web 页脚优先使用该字段，后端无此字段时自动回退到 `version`。
+- **Docker 交付**：镜像 tag 默认为 `:latest`；本地构建补丁 `docker-compose.build.yml` 与独立文件 `docker-compose.local.yml` 的 `image:` 均用 `${GGUF_LOCAL_TAG:-latest}`，传 `GGUF_LOCAL_TAG`（值取自 `__docker_tag__`）即可获得版本化 tag。
+- **环境变量派生**：`HF_ENDPOINT` / `HF_TOKEN` / `HF_OFFICIAL_ENDPOINT` / `HF_MIRROR_ENDPOINT` / `HF_SEARCH_BUDGET` / `HF_SEARCH_RETRY` 等所有 HuggingFace 相关环境变量均由 `app/config.py` 的 `env_to_config()` 从 `.env` / `.env.example` 自动注入，构建期不再依赖外部版本参数。
+
 ### 新增
 
 - **HF-Mirror 独立下载源**：`https://hf-mirror.com` 与 ModelScope 并列成为独立源，
